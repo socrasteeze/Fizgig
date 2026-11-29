@@ -21,6 +21,7 @@ FAMILY_EDIT, ...) plus the values the app reads from its other tabs, all lower c
     caption_concept             the Captions tab's "The concept is" words, for a Concept task
     recaption_triggers          auto-recaption's trigger word for each other folder ({key prefix: word})
     recaption_tasks             auto-recaption's (first try, second try) Captions tab task keys
+    recaption_revise            auto-recaption's first try corrects the caption there is (#244)
     keep_checkpointing          a helper is set to train a share: gradient checkpointing stays on (both halves match)
     samples                     {"enabled", "every", "width", "height", "steps", "cfg", "negative", "seed",
                                  "at_first": ..., "prompts": [lines as typed on the Samples tab]}
@@ -847,12 +848,14 @@ def _media_count(folder):
 
 # Folders Fizgig itself makes inside a training folder: never trained on as sub-folders. Image Prep's Keep them safe
 # (originals, then originals_2, _3... on later runs), Exclude by look and the desktop's Remove. Matched in any case.
-OWN_SUBFOLDERS = {"excluded_by_look", "originals", "removed", "fizgig_detail_crops", "detail_masters"}
+OWN_SUBFOLDERS = {"excluded_by_look", "excluded_duplicates", "originals", "removed", "fizgig_detail_crops",
+                  "detail_masters"}
 _OWN_NUMBERED = re.compile(r"originals(_\d+)?", re.IGNORECASE)
 
 
 def is_own_subfolder(name):
-    """A folder Fizgig made inside a training folder (originals, originals_2, excluded_by_look, removed)."""
+    """A folder Fizgig made inside a training folder (originals, originals_2, excluded_by_look, excluded_duplicates,
+    removed)."""
     n = os.path.basename(str(name).rstrip("\\/")).lower()
     return n in OWN_SUBFOLDERS or bool(_OWN_NUMBERED.fullmatch(n))
 
@@ -1002,6 +1005,7 @@ def detail_crops_problem(desc, inputs):
     have = set()                         # a picture's crop captioned at any size: the Detail crops stage copies it
     for _label, d in detail_crops.sizes(folder):
         have |= {os.path.splitext(n)[0] for n in os.listdir(d) if n.endswith(ext)}
+    have |= detail_crops.deleted(folder, ext=ext, apply=False)   # a crop you deleted needs no caption
     if any(os.path.splitext(n)[0] not in have for n in detail_crops.pictures(folder)):
         return ("Detail crops need captions, written by the captioner: set the Krea 2 text encoder (or a secondary "
                 "captioning model) in Preferences, or switch Detail crops off for this folder in Image Prep.")
@@ -1307,8 +1311,12 @@ def train_command(desc, inputs, plan):
                                                       ("--recaption_instruction_detailed", "--recaption_task_detailed"))):
                 label, instr, edited = recaption_instruction(key, ovr, st.get("caption_concept") or "")
                 cmd += [flag, instr, task_flag, f'"{label}"' + (" (your edit)" if edited else " (as shipped)")]
-    if any(lw.get(key) for key, _ in watch) and "--text_encoder" not in cmd:
-        cmd += ["--text_encoder", _model(st, desc, "text_encoder")]   # caption repair re-encodes
+            if st.get("recaption_revise"):
+                cmd += ["--recaption_revise"]
+    if (any(lw.get(key) for key, _ in watch) or desc.loss_watch) and "--text_encoder" not in cmd:
+        # caption repair re-encodes: an edit from the Captions tab or the per-image loss view during the run is
+        # queued and re-encoded at the next epoch, loss-watch ticks or not (the trainer loads it only then)
+        cmd += ["--text_encoder", _model(st, desc, "text_encoder")]
     if ("lokr" in desc.network_types and str(st.get("NETWORK_TYPE", "")).startswith("LoKR")
             and not slider_on(desc, st)):        # a slider is always a plain LoRA
         cmd += ["--network_type", "lokr", "--lokr_factor", str(st.get("LOKR_FACTOR", 8))]
