@@ -1,5 +1,25 @@
 # Fizgig news
 
+## 4 Dec 2026: Faster masked training, and Prodigy + Schedule-Free
+
+**Send less of the background.** With masked training, a new row sends only half or a quarter of the background through the model each step, re-drawn every step, while your subject always goes through. Steps were up to 30% faster in our tests.
+
+**Prodigy + Schedule-Free in Optimizer Type**, with a recipe from a year of use, thanks to @DanPli. Krea 2 gets two speed options from @knoic: Attention without padding, and Compile Blocks with Faster block swap.
+
+**Also:** the Captions tab opens fast on big folders (@spaghettified26), Vimoo clip previews survive running out of memory (@Hell-Bent-Fox), Flux 3 trains on AMD cards (@PanosPetrou), and updates can skip other models' files (@Elzoz92).
+
+[Fizgig v9.9.3 release notes](https://github.com/shootthesound/Fizgig/releases/tag/v9.9.3)
+
+## 2 Dec 2026: Anima Turbo previews and Anima 2.9B
+
+**Anima LoRAs preview on Anima Turbo.** CircleStone Labs' new distilled model is where their card says to start generating, so your Base LoRA now previews there: 10 steps, no CFG. A tick on the Samples tab previews on Base instead.
+
+**Anima 2.9B trains as its own model.** The community 40-block expansion of Anima takes LoRAs and full fine-tunes, with Anima's text encoder, VAE and presets. Thanks to @xiaofange-hash for asking.
+
+**A seed for any sample prompt, and one caption for a regularisation set.** End a Samples line with `--seed 77` to fix its seed; give a regularisation folder one caption instead of a file per picture. Thanks to @NiceDragon8066. Pictures dropped on Image Prep or Captions now go into your training folder, thanks to @AlonDan.
+
+[Fizgig v9.9.2 release notes](https://github.com/shootthesound/Fizgig/releases/tag/v9.9.2)
+
 ## 30 Nov 2026: Compile Blocks with masked training works on pods
 
 **Masked runs compile on pods again.** With masked training and "Outside the mask, keep the model's own picture" on, a compiled run on a pod stopped at its first step asking for a C++ compiler. It now trains, with every compiled step on the GPU. Thanks to @rsccooperinc and @CoreyCorza, whose log found it.

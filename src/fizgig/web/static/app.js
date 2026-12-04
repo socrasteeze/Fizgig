@@ -864,23 +864,25 @@ function blockPicker(r, wrap) {
   return wrap;
 }
 
-// Prodigy / Muon (#292): picking one fills its Optimizer Args (and Prodigy's 1.0); leaving one puts back what
-// was there before it. Switching between the other optimizers is untouched.
+// Optimizer Args per optimizer (#429): picking an optimizer brings back the args last used with it - its own
+// defaults (OPT_ARGS) or none the first time - so one optimizer's settings never follow you to another, where they
+// stop the run. Kept with the model's form values as __opt_args (page-only: "__" keys never reach a run). Prodigy's
+// Learning Rate of 1.0 goes back to the earlier rate on leaving it.
 const OPT_ARGS = {
   prodigy: "decouple=True weight_decay=0.01 d_coef=1.0 use_bias_correction=True safeguard_warmup=True",
-  muon: "adjust_lr_fn=match_rms_adamw weight_decay=0.01 momentum=0.95 nesterov=True ns_steps=5"};
+  muon: "adjust_lr_fn=match_rms_adamw weight_decay=0.01 momentum=0.95 nesterov=True ns_steps=5",
+  prodigyplus: "d0=1e-5 weight_decay=0.01 use_orthograd=True eps=None"};
 const OPT_HELD = {};
 function optimizerPicked(prev, opt) {
   const touched = [];
-  if (OPT_ARGS[prev] && !OPT_ARGS[opt]) {                       // leaving Prodigy / Muon
-    if (String(S.values.OPTIMIZER_ARGS || "").trim() === OPT_ARGS[prev]) {
-      S.values.OPTIMIZER_ARGS = OPT_HELD.args || ""; touched.push("OPTIMIZER_ARGS");
-    }
-    if (prev === "prodigy" && String(S.values.LEARNING_RATE) === "1.0" && OPT_HELD.lr) {
-      S.values.LEARNING_RATE = OPT_HELD.lr; touched.push("LEARNING_RATE");
-    }
-  } else if (OPT_ARGS[opt] && !OPT_ARGS[prev]) {                // arriving: keep what to put back
-    OPT_HELD.args = S.values.OPTIMIZER_ARGS || ""; OPT_HELD.lr = S.values.LEARNING_RATE;
+  const held = S.values.__opt_args = {...(S.values.__opt_args || {})};
+  if (prev) held[prev] = String(S.values.OPTIMIZER_ARGS || "");  // what the one you're leaving had
+  const next = opt in held ? held[opt] : (OPT_ARGS[opt] || "");
+  if (String(S.values.OPTIMIZER_ARGS || "") !== next) { S.values.OPTIMIZER_ARGS = next; touched.push("OPTIMIZER_ARGS"); }
+  const multiplier = (o) => o === "prodigy" || o === "prodigyplus";    // their Learning Rate is locked to 1.0
+  if (multiplier(opt) && !multiplier(prev)) OPT_HELD.lr = S.values.LEARNING_RATE;
+  else if (multiplier(prev) && !multiplier(opt) && String(S.values.LEARNING_RATE) === "1.0" && OPT_HELD.lr) {
+    S.values.LEARNING_RATE = OPT_HELD.lr; touched.push("LEARNING_RATE");
   }
   if (touched.length) syncInputs(touched);
 }
@@ -3335,6 +3337,18 @@ async function styleShow(dir, items, run) {
   }
 }
 
+// the previews whose prompt has the trigger word, when some of the run's prompts have it and some don't; else null
+// (every preview counts)
+function likenessCounted(pics, trigger) {
+  const t = String(trigger || "").trim();
+  if (!t) return null;
+  const esc = t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const re = new RegExp(`(^|[^\\w])${esc}(?![\\w])`, "i");
+  const known = pics.filter((it) => typeof it.prompt === "string" && it.prompt);
+  const yes = known.filter((it) => re.test(it.prompt));
+  return yes.length && yes.length < known.length ? new Set(yes.map((it) => it.name)) : null;
+}
+
 async function likenessShow(dir, items, run, view) {
   S.lik.dir = dir;
   S.lik.run = run || "";                              // the run whose scores these are
@@ -3350,9 +3364,12 @@ async function likenessShow(dir, items, run, view) {
   $("likStatus").textContent = on ? "🎯 " + (d.status || "") : "";
   $("likResume").style.display = on && d.resumable ? "" : "none";
   const pics = items.filter((it) => LIK_PICS.test(it.name));
+  // prompts in pairs, with and without the trigger word (#420): only the previews of prompts that have it count
+  // towards an epoch's likeness - a prompt without it isn't meant to look like the person
+  const counted = likenessCounted(pics, d.trigger);
   // the trend: the shown run's epochs, each the mean of its previews' scores
   const by = {};
-  if (on) for (const it of pics) { const s = d.scores[it.name]; if (typeof s === "number" && it.epoch != null) (by[it.epoch] = by[it.epoch] || []).push(s); }
+  if (on) for (const it of pics) { const s = d.scores[it.name]; if (typeof s === "number" && it.epoch != null && (!counted || counted.has(it.name))) (by[it.epoch] = by[it.epoch] || []).push(s); }
   const epochs = Object.keys(by).map(Number).sort((a, b) => a - b);
   const avgs = epochs.map((e) => by[e].reduce((a, b) => a + b, 0) / by[e].length);
   let best = 0;
@@ -3389,7 +3406,7 @@ async function likenessShow(dir, items, run, view) {
     v >= real.median ? " - level with your photos" : v >= real.p25 ? " - within your photos' range" : "";
   $("likRun").textContent = `${run} - best so far: epoch ${bestEpoch} (${pc(avgs[best])} likeness${vs(avgs[best])})` +
     (mean == null ? "" : ` · average over ${trained.length} epoch${trained.length === 1 ? "" : "s"}: ` +
-     `${pc(mean)}`);
+     `${pc(mean)}`) + (counted ? ` · from the prompts with "${d.trigger}" only` : "");
   const cv = $("likChart");
   const w = cv.clientWidth || 900;
   if (cv.width !== w) cv.width = w;
@@ -6591,6 +6608,26 @@ function prepTest() {
 }
 
 // ---- the Look Filter ----
+// A different training folder picked on Start: its subjects (one subject, an ordinary LoRA) and regularisation
+// sets start over for every model, instead of the last run's carrying into a new training (Peter, 4 Dec 2026). The
+// same list as families/form.py's FOLDER_KEYS; the server clears every model's saved copy too.
+const FOLDER_KEYS = ["FAMILY_SUBJECTS", "FAMILY_MULTICONCEPT", "FAMILY_CONCEPT_COUNT", "FAMILY_CONCEPT_DIR",
+  "FAMILY_CONCEPT_DIR3", "FAMILY_CONCEPT_DIR4", "FAMILY_CONCEPT_BALANCE", "FAMILY_SUBJECT_KIND2",
+  "FAMILY_SUBJECT_KIND3", "FAMILY_SUBJECT_KIND4", "FAMILY_DOP_TRIGGER2", "FAMILY_DOP_CLASS2",
+  "FAMILY_DOP_TRIGGER3", "FAMILY_DOP_CLASS3", "FAMILY_DOP_TRIGGER4", "FAMILY_DOP_CLASS4",
+  "FAMILY_PEOPLE_MODE", "FAMILY_DOP", "FAMILY_MULTI_PERSON", "FAMILY_MP_MANUAL",
+  "FAMILY_MP_FACECROPS_FIRST", "FAMILY_REG_ON", "FAMILY_REG_DIR", "FAMILY_REG_CAPTION",
+  "FAMILY_REG_MULT", "FAMILY_REG_USE", "FAMILY_FT_REG_DIR", "FAMILY_FT_REG_MULT"];
+function trainingFresh() {
+  if (ctxKind() !== "draft") return;                // another job on show: your own setup is left as it was
+  for (const vals of Object.values(S.all || {})) if (vals) for (const k of FOLDER_KEYS) delete vals[k];
+  const d = S.fam ? defaults() : {};
+  for (const k of FOLDER_KEYS) { if (k in d) S.values[k] = d[k]; else delete S.values[k]; }
+  S.all[S.family] = S.values;
+  api("/api/state", {fresh_training: true, family: S.family, image_folder: S.imageFolder,
+    model_values: {family: S.family, values: S.values}}).catch(() => {});
+}
+
 function lookForget() {
   // a new training folder starts with no baselines or marks (#218); its own last scan, if any, comes back with the poll
   Object.assign(S.prep, {bases: [], marked: new Set(), page: 0, picking: false});
@@ -10766,11 +10803,11 @@ function renderCaptions() {
   host.classList.toggle("captions-as-table", $("capView").value === "table");
   if ($("capView").value === "table") {
     host.append(captionsTable(items.slice(S.cap.page * CAP_PAGE, (S.cap.page + 1) * CAP_PAGE), ext));
-    fitTexts(host);
+    // no fit pass here either: a table cell's caption is a `captionLines` like any other, and its setter
+    // had queued the fit of every line before this block ended - the proof is at the grid's end
     return;
   }
   for (const it of items.slice(S.cap.page * CAP_PAGE, (S.cap.page + 1) * CAP_PAGE)) {
-    const src = `/api/media?path=${encodeURIComponent(it.path)}&t=${encodeURIComponent(TOKEN)}`;
     const ta = captionLines(it.caption ?? "");
     it._ta = ta;                                 // for the live refresh while captioning runs
     const status = el("span", {class: "field-hint"});
@@ -10838,7 +10875,10 @@ function renderCaptions() {
       el("div", {class: "field-row"}, save, recap, speech, maskBtn, remove, status)));
     host.append(card);
   }
-  fitTexts(host);
+  // No fit pass here: building each card already queued the page's one fit for the frame - the setter
+  // calls `fitBatch`, which covers every caption box - so a trailing pass could only repeat it, at the
+  // cost `fitFlush` explains. The highlight copies are placed there too, following the gutter that
+  // `renumber()` sets before the fit is queued.
 }
 
 // ---- a Captions search hit --------------------------------------------------------------------------------
@@ -10910,6 +10950,7 @@ function captionLines(text, extra = "") {
     const box = el("textarea", {rows: 1, class: "fit-text", spellcheck: "false", "aria-label": "Caption line"});
     box.value = t;
     const item = el("div", {class: "prompt-line"}, el("span", {class: "prompt-num"}), box);
+    // a caption line follows its text both ways: deleting shrinks it at once (the document's listener only grows)
     box.addEventListener("input", () => fitText(box));
     box.addEventListener("keydown", (e) => {
       const at = box.selectionStart, flat = at === box.selectionEnd;
@@ -10937,7 +10978,7 @@ function captionLines(text, extra = "") {
       const lines = String(v ?? "").split(/\r?\n/).filter((t) => t.trim());
       for (const t of lines.length ? lines : [""]) line(t);
       renumber();
-      requestAnimationFrame(() => boxes().forEach((b) => fitText(b)));
+      fitBatch();
     }});
   list.value = text;
   return list;
@@ -12867,6 +12908,46 @@ function sendFile(url, file, onProgress) {
 
 // ---- upload a training folder from this computer ------------------------------------------------------------
 // opts: name (the new folder's), say(text, bad), done(folder) - by default the Start tab's boxes and training folder
+// Pictures dropped on Image Prep or Captions join the training folder picked on Start (#392): pictures, clips, songs
+// and their caption files, never a zip; a file whose name is already there is left out (renamed, it can be added)
+function dropIntoTraining(tabId, reload) {
+  const tab = $(tabId);
+  if (!tab) return;
+  const say = el("div", {class: "field-hint drop-say"});
+  tab.querySelector(".tab-banner").append(say);
+  const files = (e) => [...((e.dataTransfer && e.dataTransfer.types) || [])].includes("Files");
+  tab.addEventListener("dragover", (e) => {
+    if (!files(e) || e.defaultPrevented) return;
+    e.preventDefault();
+    tab.classList.add("drop-over");
+    say.textContent = S.imageFolder ? `Drop to add to ${S.imageFolder}` : "Pick a training folder on Start first.";
+  });
+  tab.addEventListener("dragleave", (e) => { if (!tab.contains(e.relatedTarget)) { tab.classList.remove("drop-over"); say.textContent = ""; } });
+  tab.addEventListener("drop", async (e) => {
+    if (!files(e) || e.defaultPrevented) return;
+    e.preventDefault();
+    tab.classList.remove("drop-over");
+    if (!S.imageFolder) { say.textContent = "Pick a training folder on Start first, then drop the pictures here."; return; }
+    const picked = [];
+    for (const en of [...e.dataTransfer.items].map((it) => it.webkitGetAsEntry && it.webkitGetAsEntry()).filter(Boolean))
+      await collect(en, picked);
+    const keep = sortUpload(picked).keep.filter((f) => !/\.(zip|json)$/i.test(f.name));
+    if (!keep.length) { say.textContent = "Nothing to add: no pictures, .mp4 clips, songs or captions in what was dropped."; return; }
+    let added = 0;
+    const bad = [];
+    for (const [i, f] of keep.entries()) {
+      say.textContent = `Adding ${i + 1} of ${keep.length} to the training folder: ${f.name}`;
+      try {
+        const r = await uploadResumable({folder: "", name: tidyName(f.name), into: S.imageFolder}, f, () => {});
+        if (r.ok) added += r.skipped ? 0 : 1; else bad.push(r.data.error || f.name);
+      } catch (err) { bad.push(`${f.name}: ${err.message}`); }
+    }
+    say.textContent = `Added ${added} file${added === 1 ? "" : "s"} to ${S.imageFolder}.` +
+      (bad.length ? ` Left out ${bad.length}: ${bad.slice(0, 3).join(" ")}${bad.length > 3 ? " …" : ""}` : "");
+    if (added) reload();
+  });
+}
+
 async function uploadFiles(picked, opts = {}) {
   const {keep: files, video, other} = sortUpload(picked);
   const notes = [];
@@ -13034,20 +13115,44 @@ let wired = false;
 // window (the big view's: half); typing grows one past its height, and a box dragged taller stays as dragged.
 // On a wide window the big view's box sits beside the picture at full height (CSS), so it isn't sized here.
 const LB_SIDE = "(min-width: 1100px) and (min-aspect-ratio: 5/4)";
+// A box's fit in the four steps a batch needs - frame, drop, read, write - so that `fitText` can do one
+// box and `fitFlush` the whole page. No step reads what another has just written: that read forces a
+// fresh measure of the page, which is the cost `fitFlush` is arranged to avoid.
+const fitFrame = (ta) => ta.offsetHeight - ta.clientHeight;
+const fitDrop = (ta) => { ta.style.height = ""; };
+const fitRead = (ta) => [ta.scrollHeight, ta.offsetHeight];
+const fitWrite = (ta, border, [scroll, floor]) => {
+  // a caption line grows to all its text: the caption around it scrolls instead (.caption-lines, the big view's too)
+  const max = ta.closest(".caption-lines") ? Infinity : Math.round(innerHeight * 0.4);
+  ta.style.height = Math.min(Math.max(scroll + border, floor), max) + "px";
+  capHlPlace(ta);                            // the copy's left edge, once the box has its final width
+};
 function fitText(ta, grow) {
   if (!ta || !ta.isConnected || !ta.offsetParent) return;
   capHlPaint(ta);                            // the copy of this line the search hit, if it has one
   if (grow && ta.scrollHeight <= ta.clientHeight) return;
-  // a caption line grows to all its text: the caption around it scrolls instead (.caption-lines, the big view's too)
-  const max = ta.closest(".caption-lines") ? Infinity : Math.round(innerHeight * 0.4);
-  const border = ta.offsetHeight - ta.clientHeight;
-  ta.style.height = "";
-  ta.style.height = Math.min(Math.max(ta.scrollHeight + border, ta.offsetHeight), max) + "px";
-  capHlPlace(ta);                            // the copy's left edge, once the box has its final width
+  const border = fitFrame(ta);
+  fitDrop(ta);
+  fitWrite(ta, border, fitRead(ta));
 }
-const fitTexts = (host) => requestAnimationFrame(() => host.querySelectorAll("textarea.fit-text").forEach((t) => fitText(t)));
+let fitQueued = false;
+// One fit for the whole page, once a frame. The four steps run across every box at once rather than box
+// by box: one at a time, each fit takes a measurement against a page the previous write has just dirtied,
+// and a page of 200 pictures with two-line captions is 400 boxes - the reported 15-20 s to open the tab.
+// The page is measured twice now, whatever it holds. The boxes are re-enumerated rather than held, so a
+// box a re-render detached is skipped by the same gate `fitText` has always had.
+const fitFlush = () => {
+  fitQueued = false;
+  const boxes = [...document.querySelectorAll("textarea.fit-text")].filter((ta) => ta.isConnected && ta.offsetParent);
+  boxes.forEach(capHlPaint);
+  const borders = boxes.map(fitFrame);
+  boxes.forEach(fitDrop);
+  const sizes = boxes.map(fitRead);
+  boxes.forEach((ta, i) => fitWrite(ta, borders[i], sizes[i]));
+};
+const fitBatch = () => { if (!fitQueued) { fitQueued = true; requestAnimationFrame(fitFlush); } };
 document.addEventListener("input", (e) => { if (e.target.matches && e.target.matches("textarea.fit-text")) fitText(e.target, true); });
-matchMedia(LB_SIDE).addEventListener("change", () => fitTexts($("lightboxCapText")));
+matchMedia(LB_SIDE).addEventListener("change", () => fitBatch());
 
 // ---- the picture viewer: any preview or Captions picture, big, with the others in its list a step away --------
 const LIGHTBOX_PICS = ".gallery-item > img, .caption-card > img";      // (Repair Studio's panes are gallery items)
@@ -13112,7 +13217,7 @@ function lightboxShow(i) {
   $("lightboxPrev").style.visibility = i > 0 ? "" : "hidden";
   $("lightboxNext").style.visibility = i < S.lb.list.length - 1 ? "" : "hidden";
   $("lightbox").style.display = "";
-  if (pic.cap) fitTexts($("lightboxCapText"));     // its lines, now the view is on screen
+  if (pic.cap) fitBatch();                        // its lines, now the view is on screen
 }
 async function lightboxClose() {
   if (!(await lightboxCapFlush())) return;
@@ -13285,6 +13390,8 @@ function wire() {
   wireStudio();
   clipLoopInit();                      // the clip panes' Repeat / Ping-pong (Studio and RefMod Toolkit)
   wirePrep();
+  dropIntoTraining("tab-prep", () => loadPrep());
+  dropIntoTraining("tab-captions", () => loadCaptions());
   $("presetSave").addEventListener("click", presetSaveOpen);
   $("btnTrainMaps").addEventListener("click", async () => {      // the same view as Runs & outputs, for the run going now
     const box = $("runTrainMaps"), id = S.run && S.run.history_id;
@@ -13318,7 +13425,9 @@ function wire() {
   const folder = $("imageFolder");
   const setFolder = () => {
     const was = S.imageFolder;
-    S.imageFolder = folder.value.trim(); loadTrigger(); refreshStateSoon(); saveStateSoon();
+    S.imageFolder = folder.value.trim();
+    if (S.imageFolder !== was) trainingFresh();       // before the save: it carries the reset model's values
+    loadTrigger(); refreshStateSoon(); saveStateSoon();
     if (S.imageFolder !== was) { lookForget(); folderNameFollow(was); }
   };
   folder.addEventListener("change", setFolder);

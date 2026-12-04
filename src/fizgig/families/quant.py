@@ -14,6 +14,7 @@ import gc
 import math
 import os
 import logging
+import sys
 
 import torch
 
@@ -252,7 +253,8 @@ TIGHT_MARGIN_GB = 0.5      # nf4 with no swap beats a swapped int8 base down to 
 # Optimizer state per trainable parameter, in bytes (fp32 adapter weights): 8-bit moments are a byte each, fp32 ones
 # four; AdEMAMix keeps three moments, Lion and Muon one; Prodigy four fp32 buffers. Unlisted: fp32 Adam's 8.
 _STATE_BYTES = {"adamw8bit": 2, "pagedadamw8bit": 2, "ademamix8bit": 3, "pagedademamix8bit": 3, "lion8bit": 1,
-                "adamw": 8, "adafactor": 1, "muon": 4, "prodigy": 16, "automagic3": 4, "automagic4": 4}
+                "adamw": 8, "adafactor": 1, "muon": 4, "prodigy": 16, "automagic3": 4, "automagic4": 4,
+                "prodigyplus": 5}     # Schedule-Free's z (fp32) + a factored second moment + 1/11 slices
 # What the description's train_memory figures already carry: a rank-16 LoRA on adamw8bit with EMA on (the form's
 # default), so a run that size or smaller adds nothing
 _FIGURE_RANK, _FIGURE_STATE, _FIGURE_EMA = 16, 2, True
@@ -287,6 +289,23 @@ def adapter_ema(run: dict) -> bool:
         return float(run.get("ema_decay") or 0) > 0
     except (TypeError, ValueError):
         return bool(run.get("ema_decay"))
+
+
+# Background kept below all, on Windows: the picture's token count changes every step, and with no expandable
+# segments there (Linux has them) PyTorch keeps spare blocks of each size. Measured on a 5090 at 1 MP (4 Dec 2026):
+# Krea 2 held up to 1 GB more while the memory in use went down; Z-Image none. Counted so a card near its limit
+# swaps one more block instead of Windows spilling into system memory, which crawls.
+THINNING_WINDOWS_GB = 1.0
+
+
+def thinning_extra_gb(kept, platform=None) -> float:
+    """What the Auto plan adds for Background kept: THINNING_WINDOWS_GB when part of the background is left out
+    (0 < kept < 1) on Windows, else 0."""
+    try:
+        part = 0.0 < float(kept) < 1.0
+    except (TypeError, ValueError):
+        part = False
+    return THINNING_WINDOWS_GB if part and (platform or sys.platform) == "win32" else 0.0
 
 
 def adapter_extra_gb(driver, run: dict) -> float:
