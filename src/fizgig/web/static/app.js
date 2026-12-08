@@ -414,8 +414,10 @@ function renderRow(r) {
   }
   if (r.kind === "note") {                        // its own text, and any the form's state writes (RefMod's tokens)
     if (r.label) wrap.append(el("div", {class: r.hint_labels ? "field-label" : "field-hint", text: r.label}));
-    wrap.append(el("div", {class: "field-hint row-note" + (r.hint_labels ? " hint-lines note-lines" : ""),
-      id: "note_" + r.key}));
+    const note = el("div", {class: "field-hint row-note" + (r.hint_labels ? " hint-lines note-lines" : ""),
+      id: "note_" + r.key});
+    if (r.note_info) note.dataset.info = "1";    // informs, in the neutral callout; a "⚠" text turns it to a warning
+    wrap.append(note);
     return wrap;
   }
   const v = S.values[r.key];
@@ -1025,7 +1027,10 @@ async function refreshState() {
           return at > 0 ? el("div", {}, el("b", {text: line.slice(0, at) + ": "}), line.slice(at + 2))
                         : el("div", {text: line});
         }));
-      } else n.textContent = S.state.notes[k] || "";
+      } else {
+        n.textContent = S.state.notes[k] || "";
+        if (n.dataset.info) n.classList.toggle("note-info", !n.textContent.startsWith("⚠"));
+      }
       const act = (S.state.actions || {})[k];      // a hint's one-click change (the desktop's: Use 1e-4)
       if (act) n.append(" ", el("button", {class: "btn btn-sm", text: act.label, onclick: () => {
         Object.assign(S.values, act.values); syncInputs(Object.keys(act.values)); refreshStateSoon(); saveStateSoon(); }}));
@@ -9203,6 +9208,16 @@ function refStrength(t) { const x = Number(String(t).trim()); return String(t).t
 // a seed box: its number (0 is a seed too), 42 when it holds none
 function seedOf(id) { const n = parseInt($(id).value, 10); return Number.isFinite(n) ? n : 42; }
 
+// All blocks + / − (#441): every block that isn't locked, 0.05 stronger or weaker on the primary. The sliders
+// themselves move, so the preview and Save repaired show the same thing. Blocks the LoRA has nothing in (greyed)
+// stay as they are; a block switched off moves too, so it matches the rest when it's back on. On the sliders'
+// 0.05 grid, within -3..3
+function stNudge(blocks, locks, touched, step) {
+  for (const [id, b] of Object.entries(blocks))
+    if (!locks.has(id) && (!touched || touched.has(id)))
+      b.ps = Math.max(-3, Math.min(3, Math.round((Number(b.ps) + step) * 20) / 20)) || 0;
+}
+
 function studioBulk(kind) {
   const L = S.st.layout;
   // Min / Max as the desktop reads them: within the sliders' -3..3, a box that isn't a number its default, in order
@@ -9218,6 +9233,11 @@ function studioBulk(kind) {
     (kind === "detail" ? tail : main).forEach((id, i) => {
       if (S.st.blocks[id] && !S.st.locks.has(id)) S.st.blocks[id].pe = kind === "detail" ? on : i % 2 === 0;
     });
+    studioSync(); studioCommit(); studioSchedule(); stRemember();
+    return;
+  }
+  if (kind === "up" || kind === "down") {
+    stNudge(S.st.blocks, S.st.locks, S.st.ready ? S.st.primaryBlocks : null, kind === "up" ? 0.05 : -0.05);
     studioSync(); studioCommit(); studioSchedule(); stRemember();
     return;
   }
