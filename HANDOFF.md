@@ -1,8 +1,13 @@
 # HANDOFF
 
-**Updated:** 2026-12-10 | **Branch:** master | **Upstream:** f5fec2bb | **Delivery target:** fork/master
+**Updated:** 2026-12-11 | **Branch:** master | **Upstream:** 90ec054a | **Delivery target:** fork/master
 
 ## State
+2026-12-11: merged 9 upstream commits after `f5fec2bb` through `90ec054a` (release notes v9.9.6: Ideogram 4.6 training adapter v2 (rank 4, ~21 MB) replacing v1, with the updater's `fetch_turbo_lora` moving a pref on v1 to v2 and leaving v1 on disk, through the existing atomic `_save_pref`; a Krea 2 Fine-tune preset (Adafactor 1e-5, 10 rotations, loss watch off); the B300 in the Pods shortlist with a per-card `note`; the B300 fine-tune write-up with 33 sample pictures and a CSV under `docs/assets/b300/`). All adopted. No `requirements.txt` or `pyproject.toml` change. No conflicts; `docs/NEWS.md` and `app.js` were changed by both sides and merged cleanly, each keeping the same fork delta against upstream as before the merge. No new preferences writer, file writer or import came in.
+
+Gates, static only: `py_compile` of the 5 changed Python files passes; ruff F on them is clean; `node --check` on `app.js` passes; no conflict markers; `git diff --check` is clean. **pytest and unittest were not run, by user instruction.** No GPU work, app startup or download was exercised; the v2 adapter has not been fetched on either machine.
+
+## Earlier: 2026-12-10 sync
 2026-12-10: merged 2 upstream commits after `f1b2db92` through `f5fec2bb` (release notes v9.9.5: Fizgig's Ideogram 4.6 training adapter, `FAMILY_TRAINING_ADAPTER` on in every Ideogram 4.6 preset, the Fine-tune included, listed in the Ideogram 4.6 model files as a non-required ~0.09 GB download, and fetched by the updater's `fetch_turbo_lora.ensure_all` only for an install whose Preferences already set `ideogram46_dit` (new `ONLY_WITH`)). All adopted. No `requirements.txt` or `pyproject.toml` change. No conflicts; `docs/NEWS.md` was changed by both sides and merged cleanly, keeping the fork's trailing blank-line deletion. Each of the 32 fork-changed files carries the same fork delta against upstream as before the merge (only the `docs/NEWS.md` hunk's line offset moved). `families/ideogram46.py` gained no imports. `ensure_all` now reads prefs.json on every run, not only with `FIZGIG_UPDATE_MY_MODELS_ONLY=1`: it only reads, but an unreadable prefs.json now raises there before any adapter is fetched. No new preferences writer or file writer came in.
 
 Gates, static only: compile of 549 tracked Python files and `py_compile` of the 4 changed Python files pass; ruff F on them is clean; no JavaScript changed; no conflict markers; `git diff --check` is clean on the working tree and on the merge. **pytest and unittest were not run, by user instruction.** No GPU work, app startup or download was exercised; the adapter has not been fetched on either machine.
