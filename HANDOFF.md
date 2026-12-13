@@ -1,8 +1,13 @@
 # HANDOFF
 
-**Updated:** 2026-12-11 | **Branch:** master | **Upstream:** 90ec054a | **Delivery target:** fork/master
+**Updated:** 2026-12-13 | **Branch:** master | **Upstream:** 53eef7a6 | **Delivery target:** fork/master
 
 ## State
+2026-12-13: merged 8 upstream commits after `90ec054a` through `53eef7a6` (no new release notes: the Training tab keeps a model's settings and chosen preset when you switch models and back; a News item can be kept until a set day; the Samples Reference row hides for an Edit LoRA; Krea 2 `--native_gqa` trims sequences before the compiled blocks; Find & Replace and Add text keep a caption file's own line ends; Studio's MiniMax H3 Width and Height go up to 1920; an Ideogram 4.6 or Qwen Image 2.1 int8 ConvRot base loaded with streamed blocks now trains instead of failing with `mat2 is on cpu`). All adopted. No `requirements.txt` or `pyproject.toml` change. No conflicts; `captions.py` and `app.js` were changed by both sides and merged cleanly, each keeping the same fork delta against upstream as before the merge (the `CAPTION_EXTS` allow-list included). `load_planned` gained an optional `supports_backward`, passed only to drivers whose signature has it. No new preferences writer came in.
+
+Gates, static only: `py_compile` of the 18 changed Python files and `node --check` on `app.js` pass; ruff F821/F822/F823 on `src` reports the same 8 findings as before the merge; ruff F on the changed files adds one finding, an unused `os` import in upstream's new `checks/test_find_replace_line_ends.py`; no conflict markers; `git diff --check` is clean. **pytest and unittest were not run, by user instruction.** No GPU work, app startup or download was exercised.
+
+## Earlier: 2026-12-11 sync
 2026-12-11: merged 9 upstream commits after `f5fec2bb` through `90ec054a` (release notes v9.9.6: Ideogram 4.6 training adapter v2 (rank 4, ~21 MB) replacing v1, with the updater's `fetch_turbo_lora` moving a pref on v1 to v2 and leaving v1 on disk, through the existing atomic `_save_pref`; a Krea 2 Fine-tune preset (Adafactor 1e-5, 10 rotations, loss watch off); the B300 in the Pods shortlist with a per-card `note`; the B300 fine-tune write-up with 33 sample pictures and a CSV under `docs/assets/b300/`). All adopted. No `requirements.txt` or `pyproject.toml` change. No conflicts; `docs/NEWS.md` and `app.js` were changed by both sides and merged cleanly, each keeping the same fork delta against upstream as before the merge. No new preferences writer, file writer or import came in.
 
 Gates, static only: `py_compile` of the 5 changed Python files passes; ruff F on them is clean; `node --check` on `app.js` passes; no conflict markers; `git diff --check` is clean. **pytest and unittest were not run, by user instruction.** No GPU work, app startup or download was exercised; the v2 adapter has not been fetched on either machine.
