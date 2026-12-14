@@ -1,8 +1,13 @@
 # HANDOFF
 
-**Updated:** 2026-12-13 | **Branch:** master | **Upstream:** 53eef7a6 | **Delivery target:** fork/master
+**Updated:** 2026-12-14 | **Branch:** master | **Upstream:** 80b90f5a | **Delivery target:** fork/master
 
 ## State
+2026-12-14: merged 4 upstream commits after `53eef7a6` through `80b90f5a` (no new release notes: `{trigger}` in a Samples prompt becomes the run's trigger word, so one prompt set serves a whole queue, at Start and when changing a running run's previews, with a hint on every model and a line in `docs/TRAINING.md`; Studio keeps the Render with choice per model between launches, in the browser's local storage). All adopted. No `requirements.txt` or `pyproject.toml` change. No conflicts; `server.py` and `app.js` were changed by both sides and merged cleanly, and the fork keeps the same delta against upstream as before the merge. No new preferences writer, file writer or route came in.
+
+Gates, static only: `py_compile` of the 5 changed Python files and `node --check` on `app.js` pass; ruff F821/F822/F823 on `src` reports the same 8 findings as before the merge; no conflict markers; `git diff --check` is clean. **pytest and unittest were not run**, per the standing instruction. No GPU work, app startup or download was exercised.
+
+## Earlier: 2026-12-13 sync
 2026-12-13: merged 8 upstream commits after `90ec054a` through `53eef7a6` (no new release notes: the Training tab keeps a model's settings and chosen preset when you switch models and back; a News item can be kept until a set day; the Samples Reference row hides for an Edit LoRA; Krea 2 `--native_gqa` trims sequences before the compiled blocks; Find & Replace and Add text keep a caption file's own line ends; Studio's MiniMax H3 Width and Height go up to 1920; an Ideogram 4.6 or Qwen Image 2.1 int8 ConvRot base loaded with streamed blocks now trains instead of failing with `mat2 is on cpu`). All adopted. No `requirements.txt` or `pyproject.toml` change. No conflicts; `captions.py` and `app.js` were changed by both sides and merged cleanly, each keeping the same fork delta against upstream as before the merge (the `CAPTION_EXTS` allow-list included). `load_planned` gained an optional `supports_backward`, passed only to drivers whose signature has it. No new preferences writer came in.
 
 Gates, static only: `py_compile` of the 18 changed Python files and `node --check` on `app.js` pass; ruff F821/F822/F823 on `src` reports the same 8 findings as before the merge; ruff F on the changed files adds one finding, an unused `os` import in upstream's new `checks/test_find_replace_line_ends.py`; no conflict markers; `git diff --check` is clean. **pytest and unittest were not run, by user instruction.** No GPU work, app startup or download was exercised.
