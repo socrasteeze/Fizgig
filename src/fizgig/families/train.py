@@ -12,6 +12,7 @@ Why training adapters exist: on Qwen Image 2.1 a plain LoRA collapsed at lr 5e-4
 Adaptive LR a no-adapter run fell to 37 likeness at step 2000 while Fizgig's adapter held 74-77 (26 Sep 2026).
 """
 import argparse
+import contextlib
 import dataclasses
 import datetime
 import gc
@@ -829,7 +830,8 @@ def _render_previews(driver, dit, net, vae, encoded, out_dir, epoch, *, output_n
         # previews run the blocks uncompiled (Compile Blocks): eval mode, the preview size and the speed LoRA are each a
         # new graph, and building them took ~5 minutes of Triton/MSVC work on the first preview after every start or
         # resume - a handful of eager steps costs seconds. Training keeps its compiled graphs
-        _eager = torch.compiler.set_stance("force_eager")
+        _eager = (torch.compiler.set_stance("force_eager")
+                  if hasattr(torch.compiler, "set_stance") else contextlib.nullcontext())
         _eager.__enter__()
         done.add("eager")
         if getattr(driver, "preview_int8_attention", False):   # the checkpoint asks for INT8 attention, so the
@@ -2164,14 +2166,15 @@ def train_family(family, dit_path, dataset_config, output_dir, output_name, *, n
         _fresh_lrs = [g["lr"] for g in optimizer.param_groups] if optimizer is not None else []
         start_epoch, global_step, meta = _load_state(resume_state_dir, net, optimizer, device, arch,
                                                      untagged_own=desc.resumes_untagged_states, driver=driver)
-        if global_step is None:
-            global_step = start_epoch * steps_per_epoch
-        elif int(meta.get("batch_size", 1)) != bsz:
-            # it trained at another Batch size (moved to or from a pod that batches): a state is an epoch end, so the
-            # steps so far are its epochs at this run's steps per epoch - the LR schedule carries on from there
-            logger.info(f"[resume] it trained {meta.get('batch_size', 1)} picture(s) a step and goes on at {bsz}: "
-                        f"step {global_step} -> {start_epoch * steps_per_epoch}")
-            global_step = start_epoch * steps_per_epoch
+        expected = start_epoch * steps_per_epoch
+        if global_step is None or global_step != expected:
+            # a state is an epoch end, so the steps so far are its epochs at this run's steps per epoch - the LR
+            # schedule carries on from there (the batch size or the dataset size changed since the state was saved)
+            if global_step is not None:
+                why = (f"it trained {meta.get('batch_size', 1)} picture(s) a step" if int(meta.get("batch_size", 1)) != bsz
+                       else "the dataset size changed since the state was saved")
+                logger.info(f"[resume] {why}: step {global_step} -> {expected}")
+            global_step = expected
         if adaptive:
             adaptive.load_state_dict(meta.get("adaptive_lr_state"))
         if (optimizer is not None and meta.get("own_state") and not meta.get("fresh_optimizer")
@@ -3816,6 +3819,16 @@ def setup_parser():
     return p
 
 
+def _read_prompts_file(path):
+    """A --sample_prompts file's prompts: one a line, blank lines and # lines left out. Decoded as a caption file is
+    (UTF-8 with or without a byte-order mark, UTF-16, the ANSI code page): the file is the user's own, and Windows
+    tools write all of those."""
+    from fizgig.dataset.caption_file import decode_caption
+    with open(path, "rb") as f:
+        text = decode_caption(f.read(), path)
+    return [ln.strip() for ln in text.splitlines() if ln.strip() and not ln.lstrip().startswith("#")]
+
+
 def main():
     if sys.platform != "win32" and os.environ.get("FIZGIG_NO_EXPANDABLE") != "1":
         from fizgig.utils.rocm_alloc import expandable_ok
@@ -3830,8 +3843,7 @@ def main():
     a = setup_parser().parse_args()
     prompts = None
     if a.sample_prompts and os.path.exists(a.sample_prompts):
-        with open(a.sample_prompts, encoding="utf-8") as f:
-            prompts = [ln.strip() for ln in f if ln.strip() and not ln.lstrip().startswith("#")]
+        prompts = _read_prompts_file(a.sample_prompts)
     if not prompts and a.sample_image and a.sample_prompts:
         prompts = [""]          # a reference alone: 'generate from this picture'
     train_family(

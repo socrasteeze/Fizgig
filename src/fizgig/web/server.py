@@ -618,6 +618,60 @@ def prompt_set_path(name) -> str:
     return os.path.join(PROMPT_SETS_DIR, name + ".txt")
 
 
+CAPTION_SETS_DIR = os.path.join(PRESETS_DIR, "caption_instructions")
+
+
+def caption_sets() -> list:
+    """The Captions tab's saved instructions, by name (presets/caption_instructions/<name>.txt): a captioner's
+    instruction kept under a name of your own, to load into any task's instructions box (#461)."""
+    try:
+        return sorted((f[:-4] for f in os.listdir(CAPTION_SETS_DIR) if f.endswith(".txt")), key=str.lower)
+    except OSError:
+        return []
+
+
+def caption_set_path(name) -> str:
+    name = str(name or "").strip()
+    if not name or any(c in name for c in '<>:"/\\|?*') or name.startswith("."):
+        raise ValueError('A name can\'t be empty or hold < > : " / \\ | ? *')
+    return os.path.join(CAPTION_SETS_DIR, name + ".txt")
+
+
+def caption_set(action, name, text="", new="", overwrite=False) -> dict:
+    """One saved instruction: "load" -> {text}; "save" (exists: True when the name is taken and overwrite isn't
+    set), "delete" and "rename" (to `new`; exists: True when that name is taken) -> {ok, sets}. ValueError says
+    what's wrong in words for the page."""
+    p = caption_set_path(name)
+    if action == "load":
+        try:
+            with open(p, encoding="utf-8") as f:
+                return {"text": f.read().strip()}
+        except OSError:
+            raise ValueError("That saved instruction's file can't be read.")
+    if action == "save":
+        text = str(text or "").strip()
+        if not text:
+            raise ValueError("Type the instructions first.")
+        if os.path.exists(p) and not overwrite:
+            return {"exists": True}
+        os.makedirs(CAPTION_SETS_DIR, exist_ok=True)
+        with open(p, "w", encoding="utf-8", newline="\n") as f:
+            f.write(text + "\n")
+    elif action == "delete":
+        if os.path.isfile(p):
+            os.remove(p)
+    elif action == "rename":
+        q = caption_set_path(new)
+        if not os.path.isfile(p):
+            raise ValueError("That saved instruction isn't there any more.")
+        if os.path.normcase(p) != os.path.normcase(q) and os.path.exists(q):
+            return {"exists": True}
+        os.replace(p, q)             # the same name in other capitals renames in place
+    else:
+        raise ValueError("Unknown action.")
+    return {"ok": True, "sets": caption_sets()}
+
+
 def _code_stamp():
     """The newest change to the web UI's server code (and the shared modules it runs): a page served after an update
     while this server still runs the old code is told to restart it."""
@@ -1185,8 +1239,9 @@ def _multi_person_notes(vals, image_folder, multi_person=True):
         notes[f"_subject{n}_as"] = "\n".join(lines)
     notes["__placeholders"] = found
     if multi_person and fused_rules:          # the previews' prompts, as they will be read
+        from fizgig.families.sample_prompts import with_trigger
         prompts = [ln.strip() for ln in str(vals.get("SAMPLE_PROMPT") or "").splitlines() if ln.strip()]
-        read = [mp.fuse(p, fused_rules) for p in prompts]
+        read = [mp.fuse(with_trigger(p, vals.get("CAPTION_TRIGGER_WORD")), fused_rules) for p in prompts]
         if any(a != b for a, b in zip(prompts, read)):
             notes["SAMPLE_PROMPT"] = "Previews will use: " + " | ".join(read)
     same = sorted({c for c in classes if classes.count(c) > 1})
@@ -2686,8 +2741,11 @@ def run_prompts(out_dir, name) -> list:
     norm = lambda p: os.path.normcase(os.path.abspath(p or "."))
     for r in history.runs():
         if (r.get("lora") or "") == name and norm(r.get("output_dir")) == norm(out_dir):
-            text = str((r.get("values") or {}).get("SAMPLE_PROMPT") or "")
-            return [ln.strip() for ln in text.splitlines() if ln.strip()]
+            from fizgig.families.sample_prompts import with_trigger
+            vals = r.get("values") or {}
+            text = str(vals.get("SAMPLE_PROMPT") or "")              # {trigger}: as its previews read it (#455)
+            lines = [with_trigger(ln.strip(), vals.get("CAPTION_TRIGGER_WORD")) for ln in text.splitlines() if ln.strip()]
+            return [ln for ln in lines if ln]
     return []
 
 
@@ -3861,6 +3919,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.json({"builtin": built, "user": [n for n in user_presets(desc) if n not in built]})
         if path == "/api/prompt_sets":           # the Samples tab's saved prompt sets
             return self.json({"sets": prompt_sets()})
+        if path == "/api/caption_sets":          # the Captions tab's saved instructions
+            return self.json({"sets": caption_sets()})
         if path == "/api/runs/next_name":           # the next free name for another run of the same thing (name_2)
             return self.json({"name": next_run_name((qs.get("name") or [""])[0], (qs.get("dir") or [""])[0])})
         if path == "/api/studio/families":
@@ -4859,6 +4919,13 @@ class Handler(BaseHTTPRequestHandler):
                               {k: v for k, v in vals.items() if not str(k).startswith("__") and k != "H3_TRAIN_BASE"},
                               f, indent=4)
                 return self.json({"ok": True, "user": user_presets(desc)})
+            if path in ("/api/caption_set", "/api/caption_set/save", "/api/caption_set/delete",
+                        "/api/caption_set/rename"):
+                try:
+                    return self.json(caption_set(path.rsplit("/", 1)[1].replace("caption_set", "load"), b.get("name"),
+                                                 text=b.get("text"), new=b.get("new"), overwrite=bool(b.get("overwrite"))))
+                except ValueError as e:
+                    return self.json({"error": str(e)}, 400)
             if path in ("/api/prompt_set", "/api/prompt_set/save", "/api/prompt_set/delete"):
                 try:
                     p = prompt_set_path(b.get("name"))

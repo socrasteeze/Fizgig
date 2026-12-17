@@ -1,8 +1,13 @@
 # HANDOFF
 
-**Updated:** 2026-12-14 | **Branch:** master | **Upstream:** 80b90f5a | **Delivery target:** fork/master
+**Updated:** 2026-12-16 | **Branch:** master | **Upstream:** 56dfb585 | **Delivery target:** fork/master
 
 ## State
+2026-12-16: merged 9 upstream commits after `80b90f5a` through `56dfb585` (release notes v9.9.7: the Captions tab saves instructions under names of your own, to load, rename or delete; `{trigger}` falls back to the word a folder's captions open with, and the Samples tab and the Profiler read a run's recorded prompts with it filled in; a Learning Rate hint on every model; a resume after the dataset size changed recounts the step from the epoch; previews fall back to eager on a torch without `set_stance`; a prompts file or dataset .toml saved as UTF-16, ANSI or UTF-8 with a byte-order mark loads). All adopted. No `requirements.txt` or `pyproject.toml` change. No conflicts; `docs/NEWS.md`, `server.py`, `app.js` and `index.html` were changed by both sides and merged cleanly, each keeping the same fork delta against upstream as before the merge. New file writer: `caption_set` in `server.py` writes, renames and deletes `presets/caption_instructions/<name>.txt` under the user data folder; names with path characters are refused, as for the prompt sets, and the save is not atomic. New routes: `/api/caption_sets` and `/api/caption_set` with `/save`, `/delete` and `/rename`. No new preferences writer.
+
+Gates, static only: `py_compile` of the 12 changed Python files and `node --check` on `app.js` pass; ruff F821/F822/F823 on `src` reports the same 8 findings as before the merge; ruff F on the changed files reports 5 minor findings (unused names, plain f-strings); no conflict markers; `git diff --check` is clean. **pytest and unittest were not run**, per the standing instruction. No GPU work, app startup or download was exercised.
+
+## Earlier: 2026-12-14 sync
 2026-12-14: merged 4 upstream commits after `53eef7a6` through `80b90f5a` (no new release notes: `{trigger}` in a Samples prompt becomes the run's trigger word, so one prompt set serves a whole queue, at Start and when changing a running run's previews, with a hint on every model and a line in `docs/TRAINING.md`; Studio keeps the Render with choice per model between launches, in the browser's local storage). All adopted. No `requirements.txt` or `pyproject.toml` change. No conflicts; `server.py` and `app.js` were changed by both sides and merged cleanly, and the fork keeps the same delta against upstream as before the merge. No new preferences writer, file writer or route came in.
 
 Gates, static only: `py_compile` of the 5 changed Python files and `node --check` on `app.js` pass; ruff F821/F822/F823 on `src` reports the same 8 findings as before the merge; no conflict markers; `git diff --check` is clean. **pytest and unittest were not run**, per the standing instruction. No GPU work, app startup or download was exercised.
