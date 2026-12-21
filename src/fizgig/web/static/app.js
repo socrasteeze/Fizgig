@@ -4531,6 +4531,10 @@ function imageLossTile(im, ymax, run, live) {
   svg.append(zero, line, t);
   const sign = (v) => (v >= 0 ? "+" : "") + v.toFixed(4);
   return el("figure", {class: "gallery-item il-tile"},
+    // a clip (a clip model's training item) shows as a video on its first frame; it plays, muted, under the pointer
+    im.path && /[.]mp4$/i.test(im.path) ? el("video", {muted: true, loop: true, playsInline: true, preload: "metadata",
+      title: im.key, src: `/api/media?path=${encodeURIComponent(im.path)}&t=${encodeURIComponent(TOKEN)}#t=0.1`,
+      onmouseenter: (e) => { e.target.play().catch(() => {}); }, onmouseleave: (e) => e.target.pause()}) :
     im.path ? el("img", {loading: "lazy", alt: im.key, src: `/api/thumb?path=${encodeURIComponent(im.path)}&t=${encodeURIComponent(TOKEN)}`}) :
       el("div", {class: "il-nopic", text: "(not in the training folder now)"}),
     el("figcaption", {},
@@ -10349,7 +10353,8 @@ const capItemFolder = (it) => it.path.slice(0, it.path.length - it.name.length -
 
 function capSettings() {
   return {trigger: $("capTrigger").value, model: $("capModel").value, task: $("capTask").value,
-    tokens: $("capTokens").value, overwrite: $("capOverwrite").checked, songWords: $("capSongWords").value,
+    tokens: $("capTokens").value, overwrite: $("capOverwrite").checked, revise: $("capRevise").checked,
+    songWords: $("capSongWords").value,
     skipCjk: $("capSkipCjk").checked, perPage: $("capPerPage").value, concept: $("capConcept").value.trim(),
     threshold: $("capThreshold").value, leaveOut: $("capLeaveOut").value, underscores: $("capUnderscores").checked,
     frames: $("capFrames").value, extras: (S.capSaved || {}).extras || {}};
@@ -10461,6 +10466,7 @@ async function loadCaptionOptions() {
     "Florence-2 downloads itself the first time.";
   if (S.trigger !== undefined) $("capTrigger").value = S.trigger;      // the training folder's word
   if (saved.overwrite !== undefined) $("capOverwrite").checked = saved.overwrite;
+  if (saved.revise !== undefined) $("capRevise").checked = saved.revise;
   if (saved.skipCjk !== undefined) $("capSkipCjk").checked = saved.skipCjk;
   if (saved.perPage) { $("capPerPage").value = saved.perPage; CAP_PAGE = Number(saved.perPage) || 12; }
   fillTasks(saved.task);
@@ -10561,6 +10567,7 @@ function fillTasks(want) {
   task.value = labels.concat(own).includes(want) ? want : (qwenOn() ? o.default_instruction_task : d.default_task);
   capExtrasFill();
   $("capEditInstr").style.display = qwenOn() ? "" : "none";
+  $("capReviseBox").style.display = qwenOn() ? "" : "none";     // a tagger has no instruction to hand a caption in
   $("capTaskHint").style.display = qwenOn() && $("capTask").closest(".field-row").style.display !== "none" ? "" : "none";
   $("capInstrBox").style.display = "none";
 }
@@ -10705,6 +10712,8 @@ function capJobBody(extra = {}) {
     // Add as another line greys Overwrite out: a static or song caption then writes only the files without one
     trigger: $("capTrigger").value, overwrite: $("capOverwrite").checked && !$("capAddLine").checked,
     add_line: $("capAddLine").checked,
+    // Revise: for a captioner that follows instructions, and not while a caption is being added as another line
+    revise: $("capRevise").checked && qwenOn() && !$("capAddLine").checked,
     ...extra};
 }
 
@@ -11222,6 +11231,7 @@ function wireCaptions() {
     capLinesWarn();
   });
   $("capOverwrite").addEventListener("change", capLinesWarn);
+  $("capRevise").addEventListener("change", saveCapSoon);
   for (const id of ["capTrigger", "capTokens", "capOverwrite", "capSongWords", "capSkipCjk", "capThreshold", "capLeaveOut",
                     "capUnderscores", "capFrames"])
     $(id).addEventListener("change", saveCapSoon);
@@ -13390,10 +13400,15 @@ function wireLightbox() {
     });
     lightboxShow(imgs.indexOf(img));
   });
-  // a click on the picture closes it at fit; zoomed, the picture is for moving around (a drag never closes it)
+  // a click on the picture closes it at fit; zoomed, the picture is for moving around (a drag never closes it). The
+  // close waits a moment on the picture itself: a double-click is two clicks first, and the first one closed the
+  // viewer before the double-click could zoom to 1:1 (#467). A click beside the picture closes at once
+  let lbCloseSoon = 0;
   $("lightbox").addEventListener("click", (e) => {
     if (e.target.id === "lightboxImg" && (S.lb.z.s > 1 || S.lb.dragged)) { S.lb.dragged = false; return; }
-    if (e.target.id === "lightbox" || e.target.id === "lightboxImg") lightboxClose();
+    clearTimeout(lbCloseSoon);
+    if (e.target.id === "lightboxImg") lbCloseSoon = setTimeout(lightboxClose, 300);
+    else if (e.target.id === "lightbox") lightboxClose();
   });
   const lbImg = $("lightboxImg");
   lbImg.addEventListener("wheel", (e) => {
@@ -13402,6 +13417,7 @@ function wireLightbox() {
   }, {passive: false});
   lbImg.addEventListener("dblclick", (e) => {
     e.preventDefault();
+    clearTimeout(lbCloseSoon);                       // its two clicks asked to close: it zooms, it doesn't close
     const one = 1 / lbFit();                         // 1:1 pixels (or 2x when the picture is smaller than the screen)
     lbZoomTo(S.lb.z.s > 1.01 ? 1 : Math.max(one, 2), e.clientX, e.clientY);
   });
