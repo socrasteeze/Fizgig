@@ -1,8 +1,13 @@
 # HANDOFF
 
-**Updated:** 2026-12-21 | **Branch:** master | **Upstream:** e0bdaf09 | **Delivery target:** fork/master
+**Updated:** 2026-12-22 | **Branch:** master | **Upstream:** d4d066ac | **Delivery target:** fork/master
 
 ## State
+2026-12-22: merged 1 upstream commit after `e0bdaf09`, `d4d066ac` (a saved caption instruction whose name holds a tab or line break is refused on Linux too). Adopted. Only `src/fizgig/web/server.py` changed; no conflicts, dependency change, new route or new file writer.
+
+Gates, static only: `py_compile` of `server.py` passes; ruff F821/F822/F823 on `src` reports the same 8 findings; `git diff --check` is clean. **pytest and unittest were not run**, per the standing instruction.
+
+## Earlier: 2026-12-21 sync
 2026-12-21: merged 4 upstream commits after `a08139f4` (v9.9.8; the earlier merge through it, `dd64c22d`, was not recorded in this file) through `e0bdaf09` (no new release notes: a captioning model download, and a tokenizer or helper file fetched on first use, are tried once more without the saved Hugging Face login when an expired login is refused, as the model downloads already were (#474); one non-finite training loss is left out of the running average, so `avr_loss` and Adaptive LR no longer read nan for the rest of the run; the step log, per-image log and loss graph drop a non-finite step instead of writing bare NaN, so the graph and per-image charts keep opening). All adopted. No `requirements.txt` or `pyproject.toml` change. No conflicts, and no file was changed by both sides. No new preferences writer, file writer or route came in.
 
 Gates, static only: `py_compile` of the 18 changed Python files and `node --check` on `app.js` pass; ruff F821/F822/F823 on `src` reports the same 8 findings as before the merge (ruff is not in the venv; the system ruff 0.16.6 ran); ruff F on the changed files reports 4 minor findings (unused imports, plain f-strings); no conflict markers; `git diff --check` is clean. **pytest and unittest were not run**, per the standing instruction. No GPU work, app startup or download was exercised.
