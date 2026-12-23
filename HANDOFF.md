@@ -1,8 +1,13 @@
 # HANDOFF
 
-**Updated:** 2026-12-22 | **Branch:** master | **Upstream:** d4d066ac | **Delivery target:** fork/master
+**Updated:** 2026-12-23 | **Branch:** master | **Upstream:** a5a13cab | **Delivery target:** fork/master
 
 ## State
+2026-12-23: merged 2 upstream commits after `d4d066ac` through `a5a13cab` (clips and songs whose name or title tag has letters outside the PC's own encoding are read, because ffmpeg's banner is now decoded as UTF-8 in the clip reader, ACE-Step's song length and Gizmo; a shorter RunPod link in the B300 write-up). All adopted. No conflicts, dependency change, new route or new file writer.
+
+Gates, static only: `py_compile` of the 4 changed Python files passes; ruff F821/F822/F823 on `src` reports the same 8 findings; `git diff --check` is clean. **pytest and unittest were not run**, per the standing instruction. No clip or song was read.
+
+## Earlier: 2026-12-22 sync
 2026-12-22: merged 1 upstream commit after `e0bdaf09`, `d4d066ac` (a saved caption instruction whose name holds a tab or line break is refused on Linux too). Adopted. Only `src/fizgig/web/server.py` changed; no conflicts, dependency change, new route or new file writer.
 
 Gates, static only: `py_compile` of `server.py` passes; ruff F821/F822/F823 on `src` reports the same 8 findings; `git diff --check` is clean. **pytest and unittest were not run**, per the standing instruction.
