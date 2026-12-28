@@ -1,8 +1,15 @@
 # HANDOFF
 
-**Updated:** 2026-12-23 | **Branch:** master | **Upstream:** a5a13cab | **Delivery target:** fork/master
+**Updated:** 2026-12-27 | **Branch:** master | **Upstream:** 640fa552 | **Delivery target:** fork/master
 
 ## State
+2026-12-27: merged 41 upstream commits after `a5a13cab` through `640fa552` (release notes v9.9.9 and v10.0.0: a hardware layer that drives an Elgato Stream Deck, a status screen or a phone from Preferences, with editors; SenseNova U1.6 in the model picker; a Captions filter for files without a caption; two pictures that share a name keep their caption and mask when one is moved out; downloads keep names in any alphabet; captioners load from the cache with an expired Hugging Face login; run history survives a write while the page reads it). All adopted. One conflict, in `pollRun` of `app.js`: kept the fork's `runNotify` and upstream's deck tab code. The other five files both sides changed merged cleanly, and the fork delta in all six is the same as before.
+
+New dependency: `hidapi>=0.14` (0.16.0 installed in the venv; without it only the Stream Deck is unavailable). New routes: `/deck`, `/api/hardware*`, `/api/deck/studio/wait` and `/api/deck/studio/state`, behind the same login as the rest; a per-process key lets the deck code call the server from this computer only. New file writers: `hardware.json` and the user's setups and layouts in the user data folder, all atomic. The hardware thread starts with the server and stays idle until a device is switched on. No new outbound address.
+
+Gates, static only: `py_compile` of the changed Python files, `node --check` on `app.js`, `deck.js` and `deck_editor.js`, and an import of `fizgig.web.server` and the hardware modules pass; ruff F821/F822/F823 on `src` reports the same 8 findings; `git diff --check` reports only upstream's blank line at the end of `hardware.py`. **pytest and unittest were not run**, per the standing instruction. No device, phone deck, training run or app window was exercised.
+
+## Earlier: 2026-12-23 sync
 2026-12-23: merged 2 upstream commits after `d4d066ac` through `a5a13cab` (clips and songs whose name or title tag has letters outside the PC's own encoding are read, because ffmpeg's banner is now decoded as UTF-8 in the clip reader, ACE-Step's song length and Gizmo; a shorter RunPod link in the B300 write-up). All adopted. No conflicts, dependency change, new route or new file writer.
 
 Gates, static only: `py_compile` of the 4 changed Python files passes; ruff F821/F822/F823 on `src` reports the same 8 findings; `git diff --check` is clean. **pytest and unittest were not run**, per the standing instruction. No clip or song was read.

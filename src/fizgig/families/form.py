@@ -22,7 +22,7 @@ import os
 
 from fizgig.families import launch
 
-ADAPTIVE_MIN = ("1e-5", "5e-5", "1e-4", "2e-4", "3e-4")
+ADAPTIVE_MIN = ("1e-5", "5e-5", "1e-4", "1.5e-4", "2e-4", "3e-4")
 ADAPTIVE_MAX = ("1e-4", "2e-4", "3e-4", "4e-4")
 MEGAPIXELS = ("0.25", "0.37", "0.5", "0.75", "1.0", "1.05", "1.5", "2.0", "2.4", "3.0", "4.2")
 SWAP = ("Auto (detect from GPU)", "0  (No swap — 16GB fp8 / 24GB bf16)", "4  (Light — 14GB fp8 / 20GB bf16)",
@@ -254,9 +254,10 @@ CONCEPT_COUNTS = ("2 subjects", "3 subjects", "4 subjects")
 # What belongs to one training's dataset, back to its defaults for every model when a different training folder is
 # picked on Start: the Subjects card (one subject, an ordinary LoRA) and the regularisation sets. A new training
 # doesn't start with the last run's other subjects, Isolation and regularisation folder (Peter, 4 Dec 2026: a run
-# trained two old subject folders and a regularisation set nobody could see on the closed cards). Subject 1's
-# trigger word and class stay: they describe the training folder. web/static/app.js holds the same list.
-FOLDER_KEYS = ("FAMILY_SUBJECTS", "FAMILY_MULTICONCEPT", "FAMILY_CONCEPT_COUNT", "FAMILY_CONCEPT_DIR",
+# trained two old subject folders and a regularisation set nobody could see on the closed cards). Subject 1's typed
+# corrections go too: they described the old folder, and overrule the word read from the new one's captions even
+# with their boxes hidden. web/static/app.js holds the same list.
+FOLDER_KEYS = ("FAMILY_SUBJECT_FIX", "FAMILY_DOP_TRIGGER", "FAMILY_DOP_CLASS", "FAMILY_SUBJECT_KIND", "FAMILY_SUBJECTS", "FAMILY_MULTICONCEPT", "FAMILY_CONCEPT_COUNT", "FAMILY_CONCEPT_DIR",
                 "FAMILY_CONCEPT_DIR3", "FAMILY_CONCEPT_DIR4", "FAMILY_CONCEPT_BALANCE", "FAMILY_SUBJECT_KIND2",
                 "FAMILY_SUBJECT_KIND3", "FAMILY_SUBJECT_KIND4", "FAMILY_DOP_TRIGGER2", "FAMILY_DOP_CLASS2",
                 "FAMILY_DOP_TRIGGER3", "FAMILY_DOP_CLASS3", "FAMILY_DOP_TRIGGER4", "FAMILY_DOP_CLASS4",
@@ -318,7 +319,8 @@ TRIGGER_HINT = ("Write {trigger} where the trigger word goes and each run puts i
 def form(desc):
     opts = [o for o in desc.options if o.kind != "fixed"]
     pictures = bool({"photo", "clip"} & set(desc.media))     # sizes and megapixels only mean something for pictures
-    sizes = SIZES + tuple(str(s) for s in desc.preview_more_sizes)     # a model made for bigger pictures: more (#348)
+    # a model made for bigger pictures: more (#348)
+    sizes = tuple(sorted({*SIZES, *(str(s) for s in desc.preview_more_sizes)}, key=int))
     by_section = lambda tab, section=None, mode=None: [_option_row(o) for o in opts if o.tab == tab and (
         section is None or o.section == section) and (mode is None or (o.mode == "finetune") == (mode == "finetune"))]
     sections = []
