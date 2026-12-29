@@ -1,8 +1,13 @@
 # HANDOFF
 
-**Updated:** 2026-12-29 | **Branch:** master | **Upstream:** 36c93b6f | **Delivery target:** fork/master
+**Updated:** 2026-12-29 | **Branch:** master | **Upstream:** db0d6268 | **Delivery target:** fork/master
 
 ## State
+2026-12-29 (second sync): merged 6 upstream commits after `36c93b6f` through `db0d6268` (v10.0.1 and four later commits: SDXL V-Pred checkpoints train and preview; a Hugging Face link to another version of a dataset downloads that version; "a" and "an" in LoRA Isolation captions; Upscale presets set every value again; AMD installers keep uv below 0.14). All adopted. No conflicts or dependency change; `app.js` and `docs/NEWS.md` are the only files both sides changed.
+
+Gates, static only: `py_compile` of the 15 changed Python files, `node --check` on `app.js` and an import of `fizgig.web.server` and the changed modules pass; ruff F821/F822/F823 on `src` reports the same 8 findings; `git diff --check` is clean. **pytest and unittest were not run**, per the standing instruction. No training run or download was exercised.
+
+## Earlier: 2026-12-29 first sync
 2026-12-29: merged 2 upstream commits after `3d3090ae` through `36c93b6f` (preview settings changed during a LoRA Isolation run keep the joined trigger words; `{trigger}` in a prompt changed mid-run uses the same word as at Start). All adopted. No conflicts or dependency change; `server.py` is the only file both sides changed.
 
 Gates, static only: `py_compile` of the 4 changed Python files and an import of `fizgig.web.server` and `fizgig.families.train` pass; ruff F821/F822/F823 on `src` reports the same 8 findings; `git diff --check` is clean. **pytest and unittest were not run**, per the standing instruction. No training run was exercised.
