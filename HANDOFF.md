@@ -1,8 +1,13 @@
 # HANDOFF
 
-**Updated:** 2026-12-28 | **Branch:** master | **Upstream:** 3d3090ae | **Delivery target:** fork/master
+**Updated:** 2026-12-29 | **Branch:** master | **Upstream:** 36c93b6f | **Delivery target:** fork/master
 
 ## State
+2026-12-29: merged 2 upstream commits after `3d3090ae` through `36c93b6f` (preview settings changed during a LoRA Isolation run keep the joined trigger words; `{trigger}` in a prompt changed mid-run uses the same word as at Start). All adopted. No conflicts or dependency change; `server.py` is the only file both sides changed.
+
+Gates, static only: `py_compile` of the 4 changed Python files and an import of `fizgig.web.server` and `fizgig.families.train` pass; ruff F821/F822/F823 on `src` reports the same 8 findings; `git diff --check` is clean. **pytest and unittest were not run**, per the standing instruction. No training run was exercised.
+
+## Earlier: 2026-12-28 sync
 2026-12-28: merged 7 upstream commits after `640fa552` through `3d3090ae` (a caption changed during an edit run is encoded with its before picture; a caption changed during an H3 or H3 Image run is encoded on 16 GB cards; a preview prompt changed mid-run with too little system memory keeps the prompts the run started with; page-locked memory is handed back when a text encoder is unloaded; three fixes to the pod training folder download). All adopted. No conflicts or dependency change.
 
 Gates, static only: `py_compile` of the 12 changed Python files and an import of `fizgig.web.server` and the changed modules pass; ruff F821/F822/F823 on `src` reports the same 8 findings; `git diff --check` is clean. **pytest and unittest were not run**, per the standing instruction. No training run or download was exercised.
