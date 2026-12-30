@@ -1,8 +1,13 @@
 # HANDOFF
 
-**Updated:** 2026-12-29 | **Branch:** master | **Upstream:** db0d6268 | **Delivery target:** fork/master
+**Updated:** 2026-12-30 | **Branch:** master | **Upstream:** a430e36c | **Delivery target:** fork/master
 
 ## State
+2026-12-30: merged 4 upstream commits after `db0d6268` through `a430e36c` (a run continued from an older save counts retrained epochs once in the per-image loss watch; MOSS-Image's 4-bit text encoder loads without comfy-kitchen; Save repaired LoRA can replace the loaded LoRA on MiniMax H3 video; 96 GB planner measurements). All adopted. No conflicts, dependency change or file changed on both sides.
+
+Gates, static only: `py_compile` of the changed Python files and an import of `fizgig.web.server` and the changed modules pass; ruff F821/F822/F823 on `src` reports the same 8 findings; `git diff --check` is clean. **pytest and unittest were not run**, per the standing instruction. No training run was exercised.
+
+## Earlier: 2026-12-29 second sync
 2026-12-29 (second sync): merged 6 upstream commits after `36c93b6f` through `db0d6268` (v10.0.1 and four later commits: SDXL V-Pred checkpoints train and preview; a Hugging Face link to another version of a dataset downloads that version; "a" and "an" in LoRA Isolation captions; Upscale presets set every value again; AMD installers keep uv below 0.14). All adopted. No conflicts or dependency change; `app.js` and `docs/NEWS.md` are the only files both sides changed.
 
 Gates, static only: `py_compile` of the 15 changed Python files, `node --check` on `app.js` and an import of `fizgig.web.server` and the changed modules pass; ruff F821/F822/F823 on `src` reports the same 8 findings; `git diff --check` is clean. **pytest and unittest were not run**, per the standing instruction. No training run or download was exercised.
