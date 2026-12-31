@@ -89,11 +89,13 @@ Training time is about 1.5× a normal LoRA.
 - **How many people:** up to 4 subjects train well. Two trained people in one picture, plus a person the model already knows, works almost every time. Three or more trained people in one picture is hit and miss.
 - **Same-class subjects** (two women) need about 1.6× the epochs. Both feed the same "a woman" preservation pass, so that class is held roughly twice as hard.
 - **Prompting:** use the joined word (`gweltman man at a cafe`), and describe the other people in the picture (hair, age). The LoRA keeps them apart on its own; the description is a safety net.
-- **Tested** on Krea 2. The method runs on every Fizgig model except ACE-Step; on MiniMax H3 the subjects train from their photos (clips and voice files in their folders are left out).
+- **Tested** on Krea 2. The method runs on every Fizgig model except ACE-Step; on MiniMax H3 the subjects train from their photos and clips (voice recordings in their folders are left out). With fewer than 16 photos of a person, Fizgig takes sharp, front-facing frames from their clips for the side-by-side pictures.
 
 ## Using it
 
 On the Training tab, the **Subjects** card: choose how many subjects, pick each one's folder and what it is, and set **Your subject and other people** to **Fizgig LoRA Isolation**. Under each subject the card shows exactly what training will use. Captioning guide: [MULTI_PERSON.md](MULTI_PERSON.md). Command-line flags: [CLI.md](CLI.md#keeping-a-subject-to-its-trigger-dop).
+
+To try it on photos that are known to work, open **Try it with a ready-made test set** on the Subjects card: one button makes a dataset of two women with captions and masks, and fills in the settings to train it. [What to look for in the results](ISOLATION_TEST_SET.md).
 
 ## Credits
 

@@ -1,8 +1,15 @@
 # HANDOFF
 
-**Updated:** 2026-12-30 | **Branch:** master | **Upstream:** a430e36c | **Delivery target:** fork/master
+**Updated:** 2026-12-31 | **Branch:** master | **Upstream:** ad04d472 | **Delivery target:** fork/master
 
 ## State
+2026-12-31: merged 17 upstream commits after `a430e36c` through `ad04d472` (LoRA Isolation on MiniMax H3 trains the subjects' video clips; AVIF photos are seen wherever a training folder is looked at; faces, masks and Element boost work in paths with accents or Chinese letters on Windows; Start's checks name the pictures a run leaves out; frontend media accounting follows the training model; a ready-made LoRA Isolation test set on the Subjects card; MOSS-Image Width and Height up to 12288). All adopted. No conflicts or dependency change; `server.py` and `app.js` are the only files both sides changed.
+
+New routes: `/api/isolation_test` and its `make`, `stop` and `use`, behind the same login as the rest. `make` downloads RAVDESS clips from Zenodo (CC BY-NC-SA 4.0, non-commercial) into the user data folder, only when the button is pressed.
+
+Gates, static only: `py_compile` of the 25 changed Python files, `node --check` on `app.js` and an import of `fizgig.web.server` and the changed modules pass; ruff F821/F822/F823 on `src` reports the same 8 findings; `git diff --check` is clean. **pytest and unittest were not run**, per the standing instruction. No training run or download was exercised.
+
+## Earlier: 2026-12-30 sync
 2026-12-30: merged 4 upstream commits after `db0d6268` through `a430e36c` (a run continued from an older save counts retrained epochs once in the per-image loss watch; MOSS-Image's 4-bit text encoder loads without comfy-kitchen; Save repaired LoRA can replace the loaded LoRA on MiniMax H3 video; 96 GB planner measurements). All adopted. No conflicts, dependency change or file changed on both sides.
 
 Gates, static only: `py_compile` of the changed Python files and an import of `fizgig.web.server` and the changed modules pass; ruff F821/F822/F823 on `src` reports the same 8 findings; `git diff --check` is clean. **pytest and unittest were not run**, per the standing instruction. No training run was exercised.

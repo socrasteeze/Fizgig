@@ -261,6 +261,7 @@ class FaceInfo(NamedTuple):
     center: Tuple[int, int]  # Center point (x, y)
     score: float = 1.0  # detection confidence
     source: str = "insightface"  # which backend found it
+    kps: Optional[Tuple[Tuple[float, float], ...]] = None  # eyes, nose, mouth corners (InsightFace only)
 
 
 def _face_info(x1, y1, x2, y2, gender="unknown", score=1.0, source="insightface") -> FaceInfo:
@@ -403,6 +404,8 @@ class InsightFaceBackend:
             score = float(getattr(f, "det_score", 1.0))
             gender = "unknown" if g is None else ("male" if int(g) == 1 else "female")
             info = _face_info(x1, y1, x2, y2, gender, score, self.name)
+            if getattr(f, "kps", None) is not None:
+                info = info._replace(kps=tuple((float(x) - px, float(y) - py) for x, y in np.asarray(f.kps)))
             out.append(info if g is not None else info._replace(gender_score=0.0))
         return out
 
@@ -709,9 +712,12 @@ class FaceDetector:
             # Test face detection shows exactly what it showed before
             import cv2
             bgr = cv2.imread(image_path)
-            if bgr is None:
-                raise ValueError(f"Could not load image: {image_path}")
-            if os.path.splitext(image_path)[1].lower() in (".png", ".webp"):
+            if bgr is None:     # an accent or Chinese letters in the path on Windows, or an AVIF: OpenCV can't open it
+                try:
+                    bgr = _pil_to_bgr(_load_pil(image_path))
+                except Exception as e:
+                    raise ValueError(f"Could not load image: {image_path} ({e})")
+            elif os.path.splitext(image_path)[1].lower() in (".png", ".webp"):
                 with Image.open(image_path) as im:
                     if im.mode in ("RGBA", "LA", "PA") or "transparency" in im.info:
                         bgr = _pil_to_bgr(_load_pil(image_path))    # see-through: on white, upright
@@ -1124,7 +1130,7 @@ class LookMatchDecision(NamedTuple):
 
 _DECISIONS: Dict[tuple, LookMatchDecision] = {}
 _DECISION_LOCK = threading.Lock()
-IMAGE_EXTS = (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff")
+IMAGE_EXTS = (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff", ".avif")
 
 
 def probe_sample(paths, max_n: int = AUTO_PROBE_MAX) -> List[str]:

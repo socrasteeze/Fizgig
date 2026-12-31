@@ -295,7 +295,8 @@ Field notes:
 - **`cache_directory`** — where latents and text embeddings are stored. **Give every dataset its own cache directory.** The training set is built from the cache, and a shared cache directory can mix a previous dataset's images into your run. (Fizgig cross-checks the cache against `image_directory` and skips orphans with a warning, but a dedicated directory per dataset is the clean way.)
 - **Multiple `[[datasets]]` blocks** are supported — each with its own `image_directory`, `cache_directory`, and optional per-dataset overrides of any `[general]` key (e.g. a different `num_repeats` to weight one folder more heavily).
 - **`caption_replace = [["zwxem, a woman", "zwxemwoman"]]`** — rewrites captions as they're read (whole words, any case, in order); your `.txt` files aren't changed. Fizgig LoRA Isolation uses it to join each trigger to its class.
-- **`photos_only = true`** — a family that trains clips or voice (MiniMax H3) reads only the pictures in this folder. Fizgig LoRA Isolation sets it on H3, which trains people from their photos.
+- **`photos_only = true`** — a family that trains clips or voice (MiniMax H3) reads only the pictures in this folder.
+- **`no_voice = true`** — the same, but only voice recordings are left out. Fizgig LoRA Isolation sets it on H3, which trains people from their photos and clips.
 - **`default_caption = "a woman"`** — the caption for the block's pictures without a caption file (or with an empty one); the others keep their own. The Training tab sets it on a LoRA's regularisation set from **Caption for pictures without one**.
 - **`is_reg = true`** — marks a regularisation set, a fine-tune's or a LoRA's: those images train at `--reg_lr_multiplier` (default 0.2 on the command line; the Training tab's LoRA regularisation dataset sends 1.0 unless you pick another) times the learning rate, as an anchor on the kind of thing your subject is. `--reg_per_epoch N` trains on N of them an epoch, a different N each epoch (0, the default, trains every one). The per-image loss watch, masks, Boost the face and training maps leave the set alone.
 
@@ -1176,6 +1177,8 @@ python -m fizgig.scripts.extract_finetune --base /models/base.safetensors --tune
 ```
 
 `--identity` gives the model's identity blocks 4x each rank (MOSS-Image blocks 24-35, Qwen Image 2.1 blocks 10-14; `_id` in the file name), which keeps a character's likeness in a smaller LoRA.
+
+**LoRA Isolation test set** — `python src/fizgig/scripts/isolation_test_set.py <folder> [--model <key>] [--clips]` builds a dataset of two women with captions and masks, plus a preset and prompts to train it with. See [ISOLATION_TEST_SET.md](ISOLATION_TEST_SET.md).
 
 **Model files** — `python -m fizgig.scripts.fetch_models --family <key> --include-optional` downloads a family's files (`--all` for every family, `--dry-run` to list them first, `--token` for gated repos, `--models-dir` to save somewhere other than `user_data/models`, `--choose PREF=alt` for a file offered in a second build).
 
