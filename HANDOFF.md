@@ -1,8 +1,15 @@
 # HANDOFF
 
-**Updated:** 2026-12-31 | **Branch:** master | **Upstream:** ad04d472 | **Delivery target:** fork/master
+**Updated:** 2027-01-01 | **Branch:** master | **Upstream:** 1c949c26 | **Delivery target:** fork/master
 
 ## State
+2027-01-01: merged 6 upstream commits after `ad04d472` through `1c949c26` (v10.0.2: Studio is unloaded when a run or the Profiler takes the GPU; the MiniMax H3 clip decoder loads faster with up to 12 GB less system memory; typed tags, the trigger phrase and the model's name are saved where LoRA managers read them; Krea 2 Fast Identity Mode trains only blocks 8-19 for a person or character; a docs line). All adopted. No dependency change. New metadata keys: `ss_tag_frequency` and `ss_base_model_version` hold typed words only, never captions.
+
+One conflict, in `stop_worker` of `studio.py`: the fork had fixed the same bug in `d4c9e602` for a loaded Studio only. Took upstream's condition and `_UNLOADED`, which also cover a load cut short, and kept the fork's "Unloaded: the GPU was wanted elsewhere" status.
+
+Gates: `py_compile` of the 12 changed Python files and an import of `fizgig.web.server` and the changed modules pass; a scratch script ran the resolved `stop_worker`, `reset` and `idle_unload` against a stand-in worker (ready, rendering, loading, switching models, Royale's own message); ruff F821/F822/F823 on `src` reports the same 8 findings; `git diff --check` is clean. **pytest and unittest were not run**, per the standing instruction. No training run or model load was exercised.
+
+## Earlier: 2026-12-31 sync
 2026-12-31: merged 17 upstream commits after `a430e36c` through `ad04d472` (LoRA Isolation on MiniMax H3 trains the subjects' video clips; AVIF photos are seen wherever a training folder is looked at; faces, masks and Element boost work in paths with accents or Chinese letters on Windows; Start's checks name the pictures a run leaves out; frontend media accounting follows the training model; a ready-made LoRA Isolation test set on the Subjects card; MOSS-Image Width and Height up to 12288). All adopted. No conflicts or dependency change; `server.py` and `app.js` are the only files both sides changed.
 
 New routes: `/api/isolation_test` and its `make`, `stop` and `use`, behind the same login as the rest. `make` downloads RAVDESS clips from Zenodo (CC BY-NC-SA 4.0, non-commercial) into the user data folder, only when the button is pressed.
