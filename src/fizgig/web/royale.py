@@ -10,6 +10,7 @@ import threading
 
 from fizgig.lora_royale.scan import run_name_for_folder, scan_checkpoints
 from fizgig.utils.image import flatten
+from fizgig.utils.upright import upright
 
 _lock = threading.Lock()
 _like = {"gen": 0, "scores": {}, "ref": "", "best": None}          # the last scoring, for its render generation
@@ -192,7 +193,7 @@ def export(rendered, out_dir, run, fmt="MP4", speed="Normal", pingpong=True, sho
         if like["gen"] != gen or not like["scores"]:
             raise ValueError("Score likeness first - the clip shows each epoch's score beside your subject image.")
         with Image.open(like["ref"]) as ri:
-            ref_img = flatten(ri)
+            ref_img = flatten(upright(ri))       # a phone photo lies on its side with a flag saying so
         scores = {lbl: (float("nan") if like["scores"].get(str(lbl)) is None else like["scores"][str(lbl)])
                   for lbl, _ in images}
         frames = rexport.build_likeness_frames(ref_img, images, scores, speed=speed, pingpong=pingpong, brand=brand,
@@ -213,11 +214,16 @@ def export(rendered, out_dir, run, fmt="MP4", speed="Normal", pingpong=True, sho
 def save_stills(rendered, folder, run):
     """Every epoch's still as a full-size PNG, named so they sort in order (epochs zero-padded)."""
     os.makedirs(folder, exist_ok=True)
-    saved = []
+    saved, used = [], set()
     for label, _path, png in rendered:
-        name = (f"{run}-epoch{int(label):04d}.png" if str(label).isdigit()
-                else f"{run}-{re.sub(r'[^A-Za-z0-9_-]', '_', str(label))}.png")
-        dest = os.path.join(folder, name)
+        stem = (f"{run}-epoch{int(label):04d}" if str(label).isdigit()
+                else f"{run}-{re.sub(r'[^\w-]', '_', str(label))}")     # letters of any alphabet stay
+        name, n = stem, 1
+        while name.casefold() in used:               # two LoRAs whose names come out the same: a file each
+            n += 1
+            name = f"{stem}_{n}"
+        used.add(name.casefold())
+        dest = os.path.join(folder, name + ".png")
         shutil.copyfile(png, dest)
         saved.append(dest)
     return saved

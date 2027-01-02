@@ -1,8 +1,13 @@
 # HANDOFF
 
-**Updated:** 2027-01-01 | **Branch:** master | **Upstream:** 1c949c26 | **Delivery target:** fork/master
+**Updated:** 2027-01-01 | **Branch:** master | **Upstream:** 659e1306 | **Delivery target:** fork/master
 
 ## State
+2027-01-01, second sync: merged 5 upstream commits after `1c949c26` through `659e1306`, all adopted, no conflicts and no dependency change. Extract reads an fp8 checkpoint with a scale beside each weight at its real size (the LoRA came out far too strong before, with no error); LoRA Royale saves one still per LoRA when names differ only in non-Latin letters or punctuation, shows phone photos upright and says EPOCH only for an epoch; the Profiler fills in the run's prompt and photos for a Save now file.
+
+Gates: `py_compile` and an import of `fizgig.web.server` and the changed modules pass; a scratch script checked the fp8 scales (one value, one per row, none, a wrong shape), the still names, the upright photo and the badge; ruff F821/F822/F823 on `src` reports the same 8 findings; `git diff --check` is clean. **pytest and unittest were not run**, per the standing instruction. No extraction or render was run on a real model.
+
+## Earlier: 2027-01-01 first sync
 2027-01-01: merged 6 upstream commits after `ad04d472` through `1c949c26` (v10.0.2: Studio is unloaded when a run or the Profiler takes the GPU; the MiniMax H3 clip decoder loads faster with up to 12 GB less system memory; typed tags, the trigger phrase and the model's name are saved where LoRA managers read them; Krea 2 Fast Identity Mode trains only blocks 8-19 for a person or character; a docs line). All adopted. No dependency change. New metadata keys: `ss_tag_frequency` and `ss_base_model_version` hold typed words only, never captions.
 
 One conflict, in `stop_worker` of `studio.py`: the fork had fixed the same bug in `d4c9e602` for a loaded Studio only. Took upstream's condition and `_UNLOADED`, which also cover a load cut short, and kept the fork's "Unloaded: the GPU was wanted elsewhere" status.
